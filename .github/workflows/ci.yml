@@ -1,0 +1,47 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: Test (Node ${{ matrix.node }})
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        node: [22, 24]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node }}
+          cache: npm
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run build
+
+  docker:
+    name: Docker image
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build -t x402-nosana:ci .
+      - name: Container starts and answers /health
+        run: |
+          docker run -d --name gw -p 8402:8402 \
+            -e PAY_TO=11111111111111111111111111111111 \
+            -e NOSANA_API_KEY=ci-placeholder \
+            -e SWEEP_INTERVAL_SECONDS=0 \
+            x402-nosana:ci
+          for i in $(seq 1 20); do
+            if curl -fsS http://127.0.0.1:8402/health; then exit 0; fi
+            sleep 1
+          done
+          docker logs gw
+          exit 1

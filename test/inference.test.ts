@@ -91,6 +91,13 @@ async function paidRequest(app: ReturnType<typeof createApp>, body: unknown) {
   return app.fetch(post(body, { "payment-signature": header }));
 }
 
+test("GET /health answers for container health checks", async () => {
+  const { app } = setup();
+  const res = await app.fetch(new Request("http://gateway.test/health"));
+  assert.equal(res.status, 200);
+  assert.deepEqual(await res.json(), { ok: true });
+});
+
 test("GET / describes the gateway for free", async () => {
   const { app } = setup();
   const res = await app.fetch(new Request("http://gateway.test/"));

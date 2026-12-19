@@ -52,6 +52,9 @@ export function createApp(config: Config, deps: AppDeps = {}) {
 
   const app = new Hono<{ Variables: { gpuRent: GpuRentRequest; chatRequest: ChatRequest } }>();
 
+  // Liveness probe for hosts and container health checks.
+  app.get("/health", (c) => c.json({ ok: true }));
+
   // Free: what this gateway sells and how to pay.
   app.get("/", (c) =>
     c.json({

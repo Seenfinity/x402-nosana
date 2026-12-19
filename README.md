@@ -6,6 +6,7 @@
 
 No Nosana account. No API key. No sign-up. An agent pays for exactly what it uses.
 
+[![CI](https://github.com/Seenfinity/x402-nosana/actions/workflows/ci.yml/badge.svg)](https://github.com/Seenfinity/x402-nosana/actions/workflows/ci.yml)
 [![License: Apache 2.0](https://img.shields.io/badge/license-Apache%202.0-blue.svg)](LICENSE)
 [![x402](https://img.shields.io/badge/x402-v2-black.svg)](https://x402.org)
 [![Solana](https://img.shields.io/badge/Solana-mainnet-9945FF.svg)](https://solana.com)
@@ -114,6 +115,19 @@ The server checks this on startup and warns if the account is missing.
 
 GPU rentals also need `REFUND_KEYPAIR`: the keypair of the `PAY_TO` wallet, which sends refunds. Keep a little SOL in it for refund network fees. Without it, inference still works and GPU rentals are disabled.
 
+### With Docker
+
+```bash
+docker build -t x402-nosana .
+docker run -d -p 8402:8402 --env-file .env \
+  -e STATE_DIR=/data -v x402-nosana-data:/data \
+  -e REFUND_KEYPAIR=/run/secrets/refund.json \
+  -v /path/to/refund-keypair.json:/run/secrets/refund.json:ro \
+  x402-nosana
+```
+
+The image runs as a non-root user, keeps rental records in the `/data` volume and has a built-in health check on `GET /health`.
+
 ## Paying from an agent
 
 Any x402 v2 client can pay. With the official TypeScript SDK:
@@ -139,7 +153,7 @@ const res = await payingFetch("https://your-gateway/v1/chat/completions", {
 });
 ```
 
-Two complete, runnable clients are included:
+Complete, runnable clients are included in TypeScript and Python:
 
 ```bash
 # One paid chat completion
@@ -153,6 +167,12 @@ npx tsx scripts/rent-gpu.ts --status <id> --token <token>
 npx tsx scripts/rent-gpu.ts --stop <id> --token <token>
 ```
 
+```bash
+# Python (official x402 SDK)
+pip install -r examples/python/requirements.txt
+PAYER_KEYPAIR=path/to/payer.json python examples/python/chat.py "What is Nosana?"
+```
+
 Set `GATEWAY_URL` to point the clients at a deployed gateway (default `http://localhost:8402`).
 
 ## API reference
@@ -160,6 +180,7 @@ Set `GATEWAY_URL` to point the clients at a deployed gateway (default `http://lo
 | Method | Path | Price | Description |
 |---|---|---|---|
 | `GET` | `/` | Free | Gateway description: network, receiving wallet, prices |
+| `GET` | `/health` | Free | Liveness probe |
 | `GET` | `/v1/models` | Free | Models currently served by Nosana inference |
 | `POST` | `/v1/chat/completions` | `INFERENCE_PRICE_USD` | One chat completion on Nosana inference |
 | `GET` | `/v1/gpu/markets` | Free | GPU markets and their hourly prices |
@@ -300,7 +321,7 @@ npm run typecheck   # TypeScript strict mode
 npm run dev         # server with reload
 ```
 
-The tests use an in-memory facilitator, a simulated Nosana API and a controllable clock, so they run offline in under a second.
+The tests use an in-memory facilitator, a simulated Nosana API and a controllable clock, so they run offline in under a second. CI runs typecheck, tests and build on Node 22 and 24, and checks that the Docker image starts and answers `/health`.
 
 ### Project layout
 
@@ -322,7 +343,9 @@ scripts/
   keygen.ts               generates a Solana keypair
 examples/
   ollama.json     Nosana job definition: Ollama serving a model
+  python/         example agent in Python
 test/             test suite
+Dockerfile        production image (non-root, health check, /data volume)
 ```
 
 ## Roadmap
