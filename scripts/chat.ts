@@ -39,7 +39,7 @@ const res = await payingFetch(`${gateway}/v1/chat/completions`, {
 const receiptHeader = res.headers.get("payment-response");
 if (receiptHeader) {
   const receipt = decodePaymentResponseHeader(receiptHeader);
-  console.log(`paid: ${receipt.success ? "yes" : "no"}  tx: ${receipt.transaction || "-"}`);
+  console.log(`paid: ${receipt.success ? "yes" : "no"}  tx: ${receipt.transaction || "-"}${receipt.errorReason ? `  reason: ${receipt.errorReason}` : ""}`);
 }
 const body = await res.text();
 if (!res.ok) {

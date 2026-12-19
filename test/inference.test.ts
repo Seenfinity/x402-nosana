@@ -8,6 +8,7 @@ import {
 } from "@x402/core/http";
 import { createApp } from "../src/app.js";
 import { loadConfig, SOLANA_MAINNET } from "../src/config.js";
+import { tempStore } from "./helpers.js";
 
 const PAY_TO = "HMmrjvLTSk7MYNwdqf8s6akS1rzJ3Wb99ibgrnmPAMSX";
 const FEE_PAYER = "CjNFTjvBhbJJd2B5ePPMHRLx1ELZpa8dwQgGL727eKww";
@@ -62,7 +63,7 @@ function fakeNosana(calls: Calls, mode: "ok" | "error" | "down" = "ok"): typeof 
 
 function setup(facOpts: { verifyOk?: boolean; settleOk?: boolean } = {}, nosanaMode: "ok" | "error" | "down" = "ok") {
   const calls: Calls = { verify: 0, settle: 0, upstream: [] };
-  const app = createApp(config, { facilitator: fakeFacilitator(calls, facOpts), fetch: fakeNosana(calls, nosanaMode) });
+  const app = createApp(config, { facilitator: fakeFacilitator(calls, facOpts), fetch: fakeNosana(calls, nosanaMode), store: tempStore() });
   return { app, calls };
 }
 

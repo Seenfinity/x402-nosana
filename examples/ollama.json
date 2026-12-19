@@ -1,0 +1,23 @@
+{
+  "version": "0.1",
+  "type": "container",
+  "meta": { "trigger": "api", "system_requirements": { "required_vram": 8 } },
+  "ops": [
+    {
+      "type": "container/run",
+      "id": "ollama",
+      "args": {
+        "image": "docker.io/ollama/ollama:latest",
+        "gpu": true,
+        "entrypoint": ["/bin/sh"],
+        "cmd": ["-c", "ollama serve & sleep 5 && ollama pull qwen3:4b && wait"],
+        "expose": [
+          {
+            "port": 11434,
+            "health_checks": [{ "type": "http", "path": "/api/tags", "method": "GET", "expected_status": 200, "continuous": true }]
+          }
+        ]
+      }
+    }
+  ]
+}

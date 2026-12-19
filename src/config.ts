@@ -24,6 +24,41 @@ export interface Config {
   inferenceMaxTokens: number;
   /** Largest request body accepted for inference, in bytes. Bounds input cost. */
   inferenceMaxBodyBytes: number;
+  /** Nosana deployment manager API. */
+  nosanaApiUrl: string;
+  /** Longest GPU rental one payment can buy, in hours. */
+  gpuMaxHours: number;
+  /** Optional market allowlist (slugs or addresses). Empty = every Nosana market. */
+  gpuMarkets: string[];
+  /** Optional image allowlist (prefixes). Empty = any image, like Nosana itself. */
+  gpuAllowedImages: string[];
+  /** A deployment whose job has not started after this long is stopped and fully refunded. */
+  gpuBootTimeoutMinutes: number;
+  /** Path to the keypair of the PAY_TO wallet, used to send refunds. GPU rentals are off without it. */
+  refundKeypairPath: string | null;
+  /** Refunds smaller than this (USD) are not sent; the network fee would exceed them. */
+  refundMinUsd: number;
+  /** Where deployment records are kept. */
+  stateDir: string;
+  /** How often the gateway checks deployments and sends refunds. 0 disables the timer. */
+  sweepIntervalSeconds: number;
+  /** Optional secret for POST /internal/sweep (for schedulers on scale-to-zero hosts). */
+  sweepSecret: string | null;
+}
+
+function list(env: NodeJS.ProcessEnv, name: string): string[] {
+  return (env[name] ?? "")
+    .split(",")
+    .map((s) => s.trim())
+    .filter(Boolean);
+}
+
+function nonNegative(env: NodeJS.ProcessEnv, name: string, fallback: number): number {
+  const raw = env[name]?.trim();
+  if (!raw) return fallback;
+  const value = Number(raw);
+  if (!Number.isFinite(value) || value < 0) throw new Error(`${name} must be a number >= 0, got "${raw}"`);
+  return value;
 }
 
 function required(env: NodeJS.ProcessEnv, name: string): string {
@@ -58,5 +93,15 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     // Defaults keep the worst case under the price: 32 KB of input (about 8K
     // tokens at $0.20/M) plus 4,096 output tokens (at $2/M) is about $0.0098.
     inferenceMaxBodyBytes: Math.floor(positiveNumber(env, "INFERENCE_MAX_BODY_BYTES", 32_000)),
+    nosanaApiUrl: (env.NOSANA_API_URL ?? "https://dashboard.k8s.prd.nos.ci/api").trim().replace(/\/+$/, ""),
+    gpuMaxHours: Math.floor(positiveNumber(env, "GPU_MAX_HOURS", 24)),
+    gpuMarkets: list(env, "GPU_MARKETS"),
+    gpuAllowedImages: list(env, "GPU_ALLOWED_IMAGES"),
+    gpuBootTimeoutMinutes: positiveNumber(env, "GPU_BOOT_TIMEOUT_MINUTES", 20),
+    refundKeypairPath: env.REFUND_KEYPAIR?.trim() || null,
+    refundMinUsd: nonNegative(env, "REFUND_MIN_USD", 0.001),
+    stateDir: (env.STATE_DIR ?? "./data").trim(),
+    sweepIntervalSeconds: nonNegative(env, "SWEEP_INTERVAL_SECONDS", 60),
+    sweepSecret: env.SWEEP_SECRET?.trim() || null,
   };
 }
