@@ -1,0 +1,31 @@
+{
+  "name": "x402-nosana",
+  "version": "0.1.0",
+  "description": "Pay-per-use access to Nosana inference and GPUs with x402 (USDC on Solana).",
+  "scripts": {
+    "dev": "tsx watch src/server.ts",
+    "start": "tsx src/server.ts",
+    "build": "tsc",
+    "typecheck": "tsc --noEmit",
+    "test": "node --import tsx --test test/*.test.ts"
+  },
+  "author": "Seenfinity",
+  "license": "Apache-2.0",
+  "type": "module",
+  "dependencies": {
+    "@hono/node-server": "^2.1.13",
+    "@solana-program/token": "^0.16.1",
+    "@solana/kit": "^8.7.0",
+    "@x402/core": "^2.34.0",
+    "@x402/fetch": "^2.34.0",
+    "@x402/hono": "^2.34.0",
+    "@x402/svm": "^2.34.0",
+    "hono": "^4.13.27"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "tsx": "^4.23.16",
+    "typescript": "^7.1.2"
+  },
+  "private": true
+}
