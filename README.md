@@ -93,6 +93,23 @@ sequenceDiagram
 
 Payments use the x402 `exact` scheme on Solana: the agent signs a USDC `TransferChecked` to the operator's wallet, and the facilitator verifies it, signs as fee payer and submits it on-chain.
 
+## Tested on Solana mainnet
+
+End-to-end run on 21 December 2026 with real USDC, the PayAI facilitator and a live Nosana account. Every step below can be checked on-chain.
+
+| Step | Result | Proof |
+|---|---|---|
+| Paid chat completion (`qwen/qwen3.8-27b`) | $0.01 settled, answer returned by Nosana | [payment](https://solscan.io/tx/JkjvoKn6RmngHCkTJHoKRtP589zPzKW2dbU3AK61Hd7W4rng2SUPVLKVeAqSJvKLUWKxa21TAAxGue2U7MJtTNM) |
+| Rent an NVIDIA 3060 for 1 hour | $0.04796 settled up front, deployment created and started | [payment](https://solscan.io/tx/5qWEioxWDQcsrL3WLY4yf5RnGfTYHRbx4zHZQX5Y82yMZodvzrc7kzpBLAnie6pMvNx92T4Txj5dhDvuHss8nxch) |
+| GPU running | Job started in about 30 s, Ollama answered on the deployment URL in about 45 s | [job record](https://dashboard.k8s.prd.nos.ci/api/jobs/DvyA8ZK6WAo8B6yk9doRFWtZbcEpvkKHBjRgAUoWquDD) |
+| Stop after 70 s | 2 minutes charged ($0.001599) | |
+| Automatic refund | $0.046361 back to the payer, with no manual step | [refund](https://solscan.io/tx/xnPMdZCQpRfiCtZpmmEXH2MtC5NCCxPY9diBMefsCCXLGsrY7zgz9WY8pSmjrxJ1mZ9R2snLqJvLdkgLFFLzhVz) |
+| Clean-up | Nosana deployment stopped and archived by the gateway | |
+
+Balances matched to the micro-USDC afterwards: payer 0.988401, operator 0.011599.
+
+**What the run changed.** Nosana debited $0.044 in credits for the hour, with no network fee on top, and refunded all but about $0.010 after the early stop. The gateway now charges exactly `usd_reward_per_hour` and bills at least 15 minutes once a job has started (`GPU_MIN_BILLED_MINUTES`). At today's pricing the same rental costs $0.0436 up front, and $0.0109 after a stop at 70 s.
+
 ## Quick start
 
 **Requirements:** Node.js 20+, a Nosana API key with credits, and a Solana wallet to receive payments.
@@ -323,7 +340,14 @@ npm run typecheck   # TypeScript strict mode
 npm run dev         # server with reload
 ```
 
-The tests use an in-memory facilitator, a simulated Nosana API and a controllable clock, so they run offline in under a second. CI runs typecheck, tests and build on Node 22 and 24, and checks that the Docker image starts and answers `/health`.
+The tests use an in-memory facilitator, a simulated Nosana API and a controllable clock, so they run offline in under a second. They cover:
+
+- **Payments:** the 402 offer, verify and settle, invalid payments, failed settlement and Nosana outages (never charged).
+- **Limits:** request validation, body and token caps, hour limits and allowlists, all checked before payment.
+- **GPU rentals:** pricing, the deployment lifecycle and access tokens.
+- **Refunds:** early end, early stop, boot timeout, Nosana rejection, the 15-minute minimum, and crash-safe resends that never pay twice.
+
+CI runs typecheck, tests and build on Node 22 and 24, and checks that the Docker image starts and answers `/health`. The full flow is also tested on mainnet: see [Tested on Solana mainnet](#tested-on-solana-mainnet).
 
 ### Project layout
 
