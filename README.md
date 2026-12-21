@@ -376,11 +376,29 @@ Dockerfile        production image (non-root, health check, /data volume)
 
 ## Roadmap
 
-- [x] Pay-per-request inference on Nosana
-- [x] GPU rentals paid per hour, with automatic refunds of unused time
-- [ ] Streaming responses
-- [ ] Additional payment tokens (NOS, SOL)
-- [ ] Usage-based billing for inference (pay for the tokens actually used)
+**Shipped**
+- [x] x402 payments on Solana: USDC, gasless for agents, verified and settled by a public facilitator
+- [x] Pay-per-request inference on Nosana, OpenAI-compatible
+- [x] Pay-per-hour GPU rentals on any Nosana market, any container, up to 24 hours
+- [x] Automatic, crash-safe refunds of unused GPU time
+- [x] Tested end to end on Solana mainnet with real x402 payments and refunds
+- [x] Agent examples in TypeScript and Python
+- [x] Docker image, CI and a public demo deployment
+
+**Next**
+- **Agent integrations**
+  - [ ] MCP server for Claude Code, Cursor and Codex: check GPU prices, rent, follow and stop rentals, with per-session spend limits
+  - [ ] Discovery listings, so agents find the gateway and its prices on their own
+- **Billing**
+  - [ ] Pay per token for inference: agents pay only for the tokens actually used
+  - [ ] Streaming responses
+  - [ ] NOS and SOL payments alongside USDC, priced live
+  - [ ] Extend a running GPU rental by paying for more hours
+- **Operations**
+  - [ ] Database storage and multiple instances for high availability
+  - [ ] Managed key custody for the refund wallet
+  - [ ] Alerts for low SOL, low Nosana credits and failed refunds, plus a public status page
+  - [ ] Operator dashboard: revenue, active rentals and refunds
 
 ## License
 
