@@ -34,6 +34,8 @@ export interface Config {
   gpuAllowedImages: string[];
   /** A deployment whose job has not started after this long is stopped and fully refunded. */
   gpuBootTimeoutMinutes: number;
+  /** Shortest time billed once a job has started, in minutes (Nosana keeps a minimum too). */
+  gpuMinBilledMinutes: number;
   /** Path to the keypair of the PAY_TO wallet, used to send refunds. GPU rentals are off without it. */
   refundKeypairPath: string | null;
   /** Refunds smaller than this (USD) are not sent; the network fee would exceed them. */
@@ -98,6 +100,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     gpuMarkets: list(env, "GPU_MARKETS"),
     gpuAllowedImages: list(env, "GPU_ALLOWED_IMAGES"),
     gpuBootTimeoutMinutes: positiveNumber(env, "GPU_BOOT_TIMEOUT_MINUTES", 20),
+    gpuMinBilledMinutes: Math.floor(nonNegative(env, "GPU_MIN_BILLED_MINUTES", 15)),
     refundKeypairPath: env.REFUND_KEYPAIR?.trim() || null,
     refundMinUsd: nonNegative(env, "REFUND_MIN_USD", 0.001),
     stateDir: (env.STATE_DIR ?? "./data").trim(),

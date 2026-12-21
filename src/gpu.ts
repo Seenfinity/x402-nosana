@@ -183,16 +183,21 @@ export class GpuService {
     await this.tryArchive(record);
   }
 
-  /** Records usage and the refund owed. Charges per started minute, never more than was paid. */
+  /**
+   * Records usage and the refund owed. Charges per started minute, at least
+   * GPU_MIN_BILLED_MINUTES once the job has started, never more than was paid.
+   */
   private finalize(record: DeploymentRecord, usedSeconds: number, error?: string): DeploymentRecord {
     const paid = BigInt(record.paidAmount);
     const totalMinutes = BigInt(record.hours * 60);
-    const usedMinutes = BigInt(Math.min(Math.ceil(usedSeconds / 60), record.hours * 60));
+    const started = usedSeconds > 0;
+    const billed = started ? Math.max(Math.ceil(usedSeconds / 60), this.config.gpuMinBilledMinutes) : 0;
+    const usedMinutes = BigInt(Math.min(billed, record.hours * 60));
     const charged = (paid * usedMinutes + totalMinutes - 1n) / totalMinutes; // ceil
     const refund = paid - charged;
     const minRefund = usdToBaseUnits(this.config.refundMinUsd);
     return this.store.update(record.id, {
-      state: usedSeconds > 0 ? "ended" : "failed",
+      state: started ? "ended" : "failed",
       usedSeconds,
       chargedAmount: charged.toString(),
       ...(error ? { error } : {}),

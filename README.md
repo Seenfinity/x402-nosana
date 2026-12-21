@@ -214,7 +214,8 @@ See [`examples/ollama.json`](examples/ollama.json) for a complete one. The gatew
 **Refund rules**
 
 - Time is measured from the job's on-chain start to its end, rounded up to the minute.
-- The agent pays for the minutes used and gets the rest back in USDC.
+- Once a job has started, at least `GPU_MIN_BILLED_MINUTES` (15) are billed, because Nosana also keeps a short minimum on early stops.
+- The agent pays for the minutes billed and gets the rest back in USDC.
 - A job that never starts within `GPU_BOOT_TIMEOUT_MINUTES` is stopped and refunded in full.
 - If Nosana rejects the deployment, the payment is refunded right away.
 - Refunds below `REFUND_MIN_USD` are not sent.
@@ -286,6 +287,7 @@ All settings are environment variables. See [`.env.example`](.env.example).
 | `GPU_MARKETS` | all | Optional market allowlist (slugs or addresses) |
 | `GPU_ALLOWED_IMAGES` | any | Optional image allowlist (prefixes) |
 | `GPU_BOOT_TIMEOUT_MINUTES` | `20` | Stop and fully refund a job that has not started by then |
+| `GPU_MIN_BILLED_MINUTES` | `15` | Shortest time billed once a job has started (`0` = bill only the minutes used) |
 | `REFUND_MIN_USD` | `0.001` | Smallest refund worth sending |
 | `STATE_DIR` | `./data` | Where rental records are kept; must persist across restarts |
 | `SWEEP_INTERVAL_SECONDS` | `60` | How often rentals are checked and refunds sent (`0` = off) |
@@ -295,7 +297,7 @@ All settings are environment variables. See [`.env.example`](.env.example).
 
 **Inference.** The price is flat per request and paid up front, so the limits keep the worst case covered. At Nosana's rates for `qwen/qwen3.8-27b` ($0.20 per million input tokens, $2.00 per million output tokens), a maximum-size request (32 KB of input and 4,096 output tokens) costs about $0.0098, under the default price of $0.01.
 
-**GPUs.** The hourly price is Nosana's market price plus its network fee, read live from Nosana (for example $0.04796 per hour on an NVIDIA 3060). There is no markup.
+**GPUs.** The hourly price is exactly what Nosana debits in credits for the market (`usd_reward_per_hour`), read live from Nosana (for example $0.0436 per hour on an NVIDIA 3060). There is no markup.
 
 ### Hosting
 

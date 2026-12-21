@@ -6,6 +6,8 @@
 // - Credit-paid jobs need a timeout of at least 60 minutes.
 // - A SIMPLE deployment's job ends at its timeout and the deployment flips to STOPPED.
 // - Archiving requires the deployment to have fully reached STOPPED.
+// - Credits are debited at the market's usd_reward_per_hour (no network fee on
+//   top). An early stop refunds the unused credits, minus a short minimum.
 
 export const DEAD_DEPLOYMENT_STATUSES = new Set(["STOPPING", "STOPPED", "ARCHIVED", "ERROR", "INSUFFICIENT_FUNDS"]);
 
@@ -14,7 +16,7 @@ export interface Market {
   slug: string;
   name: string;
   type: string;
-  /** What Nosana charges per hour, network fee included, in USD. */
+  /** What Nosana debits per hour in credits (usd_reward_per_hour), in USD. */
   pricePerHourUsd: number;
   vram: string | null;
 }
@@ -75,7 +77,7 @@ export class NosanaApi {
         slug: String(m.slug ?? m.address),
         name: String(m.name ?? m.slug ?? m.address),
         type: String(m.type ?? ""),
-        pricePerHourUsd: Number(m.usd_reward_per_hour) * (1 + Number(m.network_fee_percentage ?? 0) / 100),
+        pricePerHourUsd: Number(m.usd_reward_per_hour),
         vram: (Array.isArray(m.metadata) ? m.metadata.find((x: any) => x?.key === "vram")?.value : null) ?? null,
       }));
   }

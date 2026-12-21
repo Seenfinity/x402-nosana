@@ -8,13 +8,14 @@ import { fakeFacilitator, PAY_TO, PAYER, payAndSend, tempStore, type Facilitator
 
 const MARKET_3060 = "7AtiXMSH6R1jjBxrcYjehCkkSF7zvYWte63gwEDBcGHq";
 
-const config = loadConfig({
+const baseEnv = {
   PAY_TO,
   NOSANA_API_KEY: "test-nosana-key",
   NOSANA_API_URL: "https://nosana-api.test",
   GPU_MAX_HOURS: "24",
   GPU_BOOT_TIMEOUT_MINUTES: "20",
-});
+};
+const config = loadConfig(baseEnv);
 
 /** In-memory Nosana deployment manager. Tests move deployments through their lifecycle. */
 class FakeNosana {
@@ -88,13 +89,13 @@ class FakeRefunder implements Refunder {
   }
 }
 
-function setup(opts: { refunder?: boolean } = {}) {
+function setup(opts: { refunder?: boolean; env?: Record<string, string> } = {}) {
   let nowMs = Date.parse("2026-12-19T12:00:00Z");
   const clock = { now: () => nowMs, advanceMinutes: (m: number) => (nowMs += m * 60_000), sec: () => Math.floor(nowMs / 1000) };
   const calls: FacilitatorCalls = { verify: 0, settle: 0, log: [] };
   const nosana = new FakeNosana();
   const refunder = new FakeRefunder();
-  const app = createApp(config, {
+  const app = createApp(opts.env ? loadConfig({ ...baseEnv, ...opts.env }) : config, {
     facilitator: fakeFacilitator(calls),
     fetch: nosana.fetch,
     refunder: opts.refunder === false ? null : refunder,
@@ -125,7 +126,7 @@ async function rent(app: ReturnType<typeof setup>["app"], query = "market=nvidia
   return { required, body: await res.json() };
 }
 
-test("GET /v1/gpu/markets lists priced markets with the network fee included", async () => {
+test("GET /v1/gpu/markets lists priced markets at the price Nosana debits, no fee on top", async () => {
   const { app } = setup();
   const res = await app.fetch(new Request("http://gateway.test/v1/gpu/markets"));
   assert.equal(res.status, 200);
@@ -133,7 +134,7 @@ test("GET /v1/gpu/markets lists priced markets with the network fee included", a
   assert.equal(data.maxHours, 24);
   assert.equal(data.markets.length, 2, "markets without a price are left out");
   const m3060 = data.markets.find((m: any) => m.slug === "nvidia-3060");
-  assert.equal(m3060.pricePerHourUsd, "0.047960"); // 0.0436 + 10%
+  assert.equal(m3060.pricePerHourUsd, "0.043600"); // usd_reward_per_hour; the 10% network fee is not added
   assert.equal(m3060.vram, "8GB");
 });
 
@@ -179,7 +180,7 @@ test("the price is hours x market price, settled up front", async () => {
   const res = await app.fetch(rentRequest("market=nvidia-3060&hours=2")());
   assert.equal(res.status, 402);
   const offer = decodePaymentRequiredHeader(res.headers.get("payment-required")!).accepts[0];
-  assert.equal(offer.amount, "95920"); // 2 h x $0.04796 = $0.09592
+  assert.equal(offer.amount, "87200"); // 2 h x $0.0436 = $0.0872
   assert.equal(offer.payTo, PAY_TO);
   assert.equal((offer.extra as any).paymentFlow, "upfront");
 });
@@ -201,7 +202,7 @@ test("a paid rental settles first, then creates and starts the Nosana deployment
 
   assert.equal(body.status, "starting");
   assert.equal(body.url, "https://dep1.node.k8s.prd.nos.ci");
-  assert.equal(body.payment.paidUsd, "0.095920");
+  assert.equal(body.payment.paidUsd, "0.087200");
   assert.equal(body.payment.transaction, "5igPaymentTx");
   assert.ok(typeof body.token === "string" && body.token.length > 20);
 });
@@ -221,7 +222,7 @@ test("status and stop need the deployment's token", async () => {
 
 test("unused time is refunded when the job ends early", async () => {
   const { app, nosana, refunder, clock } = setup();
-  const { body } = await rent(app, "market=nvidia-3060&hours=2"); // paid 95920
+  const { body } = await rent(app, "market=nvidia-3060&hours=2"); // paid 87200
   nosana.startJob("dep1", clock.sec());
   clock.advanceMinutes(1);
   await app.gpu.sweep();
@@ -232,16 +233,16 @@ test("unused time is refunded when the job ends early", async () => {
   nosana.endJob("dep1", clock.sec()); // node went away after 30 minutes
   await app.gpu.sweep();
 
-  // 30 of 120 minutes used: charged ceil(95920 * 30 / 120) = 23980, refund 71940.
+  // 30 of 120 minutes used: charged ceil(87200 * 30 / 120) = 21800, refund 65400.
   assert.equal(refunder.sent.length, 1);
   assert.equal(refunder.sent[0].to, PAYER);
-  assert.equal(refunder.sent[0].amount, 71940n);
+  assert.equal(refunder.sent[0].amount, 65400n);
 
   const view = await (await app.fetch(new Request(`http://gateway.test/v1/gpu/deployments/${body.id}`, { headers: auth(body.token) }))).json();
   assert.equal(view.status, "ended");
   assert.equal(view.payment.usedSeconds, 1800);
-  assert.equal(view.payment.chargedUsd, "0.023980");
-  assert.equal(view.payment.refund.usd, "0.071940");
+  assert.equal(view.payment.chargedUsd, "0.021800");
+  assert.equal(view.payment.refund.usd, "0.065400");
   assert.equal(view.payment.refund.status, "sending");
 
   await app.gpu.sweep(); // confirms the refund on-chain and archives the deployment
@@ -262,7 +263,7 @@ test("a job that runs its full time gets no refund", async () => {
   assert.equal(refunder.sent.length, 0);
 });
 
-test("a deployment no GPU picks up is stopped and fully refunded", async () => {
+test("a deployment no GPU picks up is stopped and fully refunded (no minimum)", async () => {
   const { app, nosana, refunder, clock } = setup();
   const { body } = await rent(app, "market=nvidia-3060&hours=3");
   clock.advanceMinutes(10);
@@ -283,12 +284,12 @@ test("if Nosana rejects the deployment, the payment is refunded right away", asy
   const body = await res.json();
   assert.match(body.error, /refunded/);
   assert.equal(refunder.sent.length, 1);
-  assert.equal(refunder.sent[0].amount, 47960n);
+  assert.equal(refunder.sent[0].amount, 43600n);
 });
 
 test("stopping early refunds the rest", async () => {
   const { app, nosana, refunder, clock } = setup();
-  const { body } = await rent(app, "market=nvidia-3060&hours=4"); // paid 191840
+  const { body } = await rent(app, "market=nvidia-3060&hours=4"); // paid 174400
   nosana.startJob("dep1", clock.sec());
   clock.advanceMinutes(10);
   const res = await app.fetch(new Request(`http://gateway.test/v1/gpu/deployments/${body.id}/stop`, { method: "POST", headers: auth(body.token) }));
@@ -304,8 +305,34 @@ test("stopping early refunds the rest", async () => {
 
   nosana.endJob("dep1", stoppedAt);
   await app.gpu.sweep();
-  // 10 of 240 minutes: charged ceil(191840 * 10 / 240) = 7994, refund 183846.
-  assert.equal(refunder.sent[0].amount, 183846n);
+  // 10 minutes used, billed the 15-minute minimum: charged ceil(174400 * 15 / 240) = 10900, refund 163500.
+  assert.equal(refunder.sent[0].amount, 163500n);
+});
+
+test("a very short run is billed the 15-minute minimum (as on mainnet: 70 s used)", async () => {
+  const { app, nosana, refunder, clock } = setup();
+  const { body } = await rent(app, "market=nvidia-3060&hours=1"); // paid 43600
+  nosana.startJob("dep1", clock.sec());
+  nosana.endJob("dep1", clock.sec() + 70);
+  clock.advanceMinutes(2);
+  await app.gpu.sweep();
+  // charged ceil(43600 * 15 / 60) = 10900, refund 32700.
+  assert.equal(refunder.sent.length, 1);
+  assert.equal(refunder.sent[0].amount, 32700n);
+  const view = await (await app.fetch(new Request(`http://gateway.test/v1/gpu/deployments/${body.id}`, { headers: auth(body.token) }))).json();
+  assert.equal(view.payment.usedSeconds, 70);
+  assert.equal(view.payment.chargedUsd, "0.010900");
+});
+
+test("the minimum is configurable (0 turns it off)", async () => {
+  const { app, nosana, refunder, clock } = setup({ env: { GPU_MIN_BILLED_MINUTES: "0" } });
+  await rent(app, "market=nvidia-3060&hours=1");
+  nosana.startJob("dep1", clock.sec());
+  nosana.endJob("dep1", clock.sec() + 70);
+  clock.advanceMinutes(2);
+  await app.gpu.sweep();
+  // no minimum: 2 started minutes, charged ceil(43600 * 2 / 60) = 1454, refund 42146.
+  assert.equal(refunder.sent[0].amount, 42146n);
 });
 
 test("a refund that never landed is rebuilt, one that is still pending is not", async () => {
