@@ -6,6 +6,8 @@
 
 No Nosana account. No API key. No sign-up. An agent pays for exactly what it uses.
 
+**[Live gateway](https://x402-nosana-293551533150.us-central1.run.app)** · **[Website](https://x402-nosana.vercel.app)** · **[Tested on mainnet](#tested-on-solana-mainnet)**
+
 [![CI](https://github.com/Seenfinity/x402-nosana/actions/workflows/ci.yml/badge.svg)](https://github.com/Seenfinity/x402-nosana/actions/workflows/ci.yml)
 [![License: Apache 2.0](https://img.shields.io/badge/license-Apache%202.0-blue.svg)](LICENSE)
 [![x402](https://img.shields.io/badge/x402-v2-black.svg)](https://x402.org)
@@ -370,6 +372,7 @@ scripts/
 examples/
   ollama.json     Nosana job definition: Ollama serving a model
   python/         example agent in Python
+site/             project website (static, deployed on Vercel)
 test/             test suite
 Dockerfile        production image (non-root, health check, /data volume)
 ```
